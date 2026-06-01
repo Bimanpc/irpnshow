@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI LLM ZIP → Photo Slideshow Maker</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #0b1020;
+      color: #f5f5f5;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 1rem 1.5rem;
+      background: #111729;
+      border-bottom: 1px solid #222a3d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #9fd5ff;
+    }
+    header small {
+      opacity: 0.7;
+      font-size: 0.75rem;
+    }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1.2fr);
+      gap: 1px;
+      background: #111729;
+    }
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+    section {
+      padding: 1.25rem 1.5rem;
+      background: #050814;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #7fb7ff;
+    }
+    .hint {
+      font-size: 0.8rem;
+      opacity: 0.75;
+      margin-bottom: 0.75rem;
+    }
+    .file-drop {
+      border: 1px dashed #3a4a6b;
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+      background: #050a18;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .file-drop.dragover {
+      border-color: #9fd5ff;
+      background: #071024;
+    }
+    .file-drop input {
+      display: none;
+    }
+    .file-drop span {
+      display: block;
+      margin-top: 0.4rem;
+      font-size: 0.85rem;
+      opacity: 0.8;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    button {
+      border-radius: 999px;
+      border: 1px solid #2b3a57;
+      background: #111729;
+      color: #f5f5f5;
+      padding: 0.45rem 0.9rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    button.primary {
+      background: linear-gradient(135deg, #2b7cff, #00c2ff);
+      border-color: transparent;
+      color: #02040a;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    button:not(:disabled):active {
+      transform: translateY(1px);
+    }
+    .slideshow-shell {
+      border-radius: 10px;
+      border: 1px solid #222a3d;
+      background: radial-gradient(circle at top, #1a2440 0, #050814 55%);
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-height: 260px;
+    }
+    .slideshow-stage {
+      position: relative;
+      flex: 1;
+      min-height: 200px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #02040a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .slideshow-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .slideshow-empty {
+      font-size: 0.85rem;
+      opacity: 0.6;
+      text-align: center;
+      padding: 1rem;
+    }
+    .slide-index {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.75rem;
+      font-size: 0.75rem;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      color: #d0e4ff;
+    }
+    .caption-bar {
+      margin-top: 0.4rem;
+      font-size: 0.8rem;
+      min-height: 1.5em;
+      color: #e6f1ff;
+      opacity: 0.9;
+    }
+    .slideshow-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+      flex-wrap: wrap;
+    }
+    .slideshow-controls-left,
+    .slideshow-controls-right {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .slideshow-controls button {
+      padding-inline: 0.7rem;
+    }
+    .range-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      opacity: 0.8;
+    }
+    .range-wrap input[type="range"] {
+      width: 120px;
+    }
+    .meta {
+      font-size: 0.75rem;
+      opacity: 0.7;
+      margin-top: 0.4rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .thumbs {
+      margin-top: 0.75rem;
+      display: flex;
+      gap: 0.35rem;
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+    }
+    .thumbs img {
+      width: 52px;
+      height: 52px;
+      object-fit: cover;
+      border-radius: 6px;
+      cursor: pointer;
+      opacity: 0.6;
+      border: 1px solid transparent;
+      flex: 0 0 auto;
+    }
+    .thumbs img.active {
+      opacity: 1;
+      border-color: #2b7cff;
+    }
+    .thumbs::-webkit-scrollbar {
+      height: 6px;
+    }
+    .thumbs::-webkit-scrollbar-thumb {
+      background: #1f2940;
+      border-radius: 999px;
+    }
+    .ai-panel {
+      border-radius: 10px;
+      border: 1px solid #222a3d;
+      background: #050814;
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .ai-panel-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    label {
+      font-size: 0.8rem;
+      opacity: 0.85;
+    }
+    select,
+    input[type="text"],
+    textarea {
+      width: 100%;
+      border-radius: 6px;
+      border: 1px solid #2b3a57;
+      background: #050814;
+      color: #f5f5f5;
+      padding: 0.4rem 0.5rem;
+      font-size: 0.8rem;
+      resize: vertical;
+      min-height: 2.2rem;
+    }
+    textarea {
+      min-height: 80px;
+    }
+    .ai-status {
+      font-size: 0.75rem;
+      opacity: 0.75;
+      min-height: 1.2em;
+    }
+    .pill {
+      border-radius: 999px;
+      border: 1px solid #2b3a57;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      opacity: 0.8;
+    }
+    .pill.llm {
+      border-color: #2b7cff;
+      color: #9fd5ff;
+    }
+    .pill.local {
+      border-color: #3a8f5a;
+      color: #9fffb7;
+    }
+    .error {
+      color: #ff9f9f;
+    }
+    .success {
+      color: #9fffb7;
+    }
+    .linkish {
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  </style>
+  <!-- NOTE: For fully local use, download JSZip and serve it from the same folder instead of CDN. -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>ZIP → Photo Slideshow Maker</h1>
+    <small>Local-only slideshow; optional AI captions via your own LLM backend.</small>
+  </div>
+  <div style="display:flex;align-items:center;gap:0.4rem;font-size:0.75rem;opacity:0.8;">
+    <span class="pill local">Local images</span>
+    <span class="pill llm">LLM-ready hook</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: ZIP → SLIDESHOW -->
+  <section>
+    <h2>Slides</h2>
+    <p class="hint">
+      Drop a <strong>.zip</strong> with images (JPG/PNG/WebP) or click to select. Everything stays in your browser.
+    </p>
+
+    <div id="dropZone" class="file-drop">
+      <input id="zipInput" type="file" accept=".zip" />
+      <div>📁 Drop ZIP here or click to choose</div>
+      <span id="zipLabel">No file selected</span>
+    </div>
+
+    <div class="btn-row">
+      <button id="loadZipBtn" class="primary">Load ZIP</button>
+      <button id="clearBtn">Clear</button>
+    </div>
+
+    <div style="margin-top:1rem;" class="slideshow-shell">
+      <div class="slideshow-stage" id="stage">
+        <div class="slideshow-empty" id="emptyState">
+          No slides yet. Load a ZIP to start.
+        </div>
+        <img id="slideImage" alt="" style="display:none;" />
+        <div class="slide-index" id="slideIndex" style="display:none;"></div>
+      </div>
+      <div class="caption-bar" id="captionBar"></div>
+
+      <div class="slideshow-controls">
+        <div class="slideshow-controls-left">
+          <button id="prevBtn">◀ Prev</button>
+          <button id="playPauseBtn">▶ Play</button>
+          <button id="nextBtn">Next ▶</button>
+        </div>
+        <div class="slideshow-controls-right">
+          <div class="range-wrap">
+            <span>Speed</span>
+            <input id="speedRange" type="range" min="1" max="8" step="1" value="3" />
+            <span id="speedLabel">3s</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="meta">
+        <span id="metaCount">0 images</span>
+        <span id="metaName">—</span>
+      </div>
+
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: AI LLM CAPTION PANEL -->
+  <section>
+    <h2>AI captions</h2>
+    <div class="ai-panel">
+      <div class="ai-panel-row">
+        <label for="llmEndpoint">
+          LLM endpoint URL
+        </label>
+      </div>
+      <input
+        id="llmEndpoint"
+        type="text"
+        placeholder="https://localhost:8000/api/llm-captions (your backend)"
+      />
+
+      <div class="ai-panel-row">
+        <label for="promptTemplate">
+          Prompt template
+        </label>
+      </div>
+      <textarea id="promptTemplate" spellcheck="false">You are a captioning assistant.
+Given a list of image filenames from a slideshow, generate a short, human-friendly caption for each image.
+Return JSON as an array of objects: [{ "file": "filename", "caption": "text" }, ...].
+
+Filenames:
+{{files}}</textarea>
+
+      <div class="ai-panel-row">
+        <label for="captionMode">
+          Caption mode
+        </label>
+        <select id="captionMode">
+          <option value="per-slide">Per slide (one caption per image)</option>
+          <option value="single">Single global caption</option>
+        </select>
+      </div>
+
+      <div class="ai-panel-row">
+        <button id="generateCaptionsBtn" class="primary">
+          ✨ Generate captions with AI
+        </button>
+        <button id="exportJsonBtn">
+          ⬇ Export captions JSON
+        </button>
+      </div>
+
+      <div class="ai-status" id="aiStatus"></div>
+    </div>
+
+    <p class="hint" style="margin-top:0.75rem;">
+      Wire this to any local LLM server that accepts JSON POST and returns captions.
+      The app sends:
+      <span class="linkish" id="showPayload">view payload schema</span>.
+    </p>
+  </section>
+</main>
+
+<script>
+  // -----------------------------
+  // State
+  // -----------------------------
+  const state = {
+    zipFile: null,
+    images: [], // { name, blobUrl }
+    captions: {}, // name -> caption
+    currentIndex: 0,
+    playing: false,
+    timer: null,
+    speedSeconds: 3
+  };
+
+  // -----------------------------
+  // DOM refs
+  // -----------------------------
+  const zipInput = document.getElementById("zipInput");
+  const dropZone = document.getElementById("dropZone");
+  const zipLabel = document.getElementById("zipLabel");
+  const loadZipBtn = document.getElementById("loadZipBtn");
+  const clearBtn = document.getElementById("clearBtn");
+
+  const stage = document.getElementById("stage");
+  const emptyState = document.getElementById("emptyState");
+  const slideImage = document.getElementById("slideImage");
+  const slideIndex = document.getElementById("slideIndex");
+  const captionBar = document.getElementById("captionBar");
+  const thumbs = document.getElementById("thumbs");
+
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const playPauseBtn = document.getElementById("playPauseBtn");
+  const speedRange = document.getElementById("speedRange");
+  const speedLabel = document.getElementById("speedLabel");
+
+  const metaCount = document.getElementById("metaCount");
+  const metaName = document.getElementById("metaName");
+
+  const llmEndpoint = document.getElementById("llmEndpoint");
+  const promptTemplate = document.getElementById("promptTemplate");
+  const captionMode = document.getElementById("captionMode");
+  const generateCaptionsBtn = document.getElementById("generateCaptionsBtn");
+  const exportJsonBtn = document.getElementById("exportJsonBtn");
+  const aiStatus = document.getElementById("aiStatus");
+  const showPayload = document.getElementById("showPayload");
+
+  // -----------------------------
+  // Helpers
+  // -----------------------------
+  function resetState() {
+    stopPlaying();
+    state.images.forEach(img => URL.revokeObjectURL(img.blobUrl));
+    state.images = [];
+    state.captions = {};
+    state.currentIndex = 0;
+    state.zipFile = null;
+    zipLabel.textContent = "No file selected";
+    metaCount.textContent = "0 images";
+    metaName.textContent = "—";
+    slideImage.style.display = "none";
+    slideIndex.style.display = "none";
+    emptyState.style.display = "block";
+    captionBar.textContent = "";
+    thumbs.innerHTML = "";
+  }
+
+  function updateSpeedLabel() {
+    const s = Number(speedRange.value);
+    state.speedSeconds = s;
+    speedLabel.textContent = s + "s";
+  }
+
+  function renderSlide() {
+    if (!state.images.length) {
+      slideImage.style.display = "none";
+      slideIndex.style.display = "none";
+      emptyState.style.display = "block";
+      captionBar.textContent = "";
+      metaCount.textContent = "0 images";
+      metaName.textContent = "—";
+      thumbs.innerHTML = "";
+      return;
+    }
+
+    const idx = ((state.currentIndex % state.images.length) + state.images.length) % state.images.length;
+    state.currentIndex = idx;
+    const img = state.images[idx];
+
+    emptyState.style.display = "none";
+    slideImage.src = img.blobUrl;
+    slideImage.style.display = "block";
+    slideIndex.textContent = (idx + 1) + " / " + state.images.length;
+    slideIndex.style.display = "block";
+    metaCount.textContent = state.images.length + " images";
+    metaName.textContent = img.name;
+
+    const caption = state.captions[img.name] || "";
+    captionBar.textContent = caption;
+
+    // thumbs
+    thumbs.querySelectorAll("img").forEach((el, i) => {
+      el.classList.toggle("active", i === idx);
+    });
+  }
+
+  function nextSlide() {
+    if (!state.images.length) return;
+    state.currentIndex = (state.currentIndex + 1) % state.images.length;
+    renderSlide();
+  }
+
+  function prevSlide() {
+    if (!state.images.length) return;
+    state.currentIndex = (state.currentIndex - 1 + state.images.length) % state.images.length;
+    renderSlide();
+  }
+
+  function startPlaying() {
+    if (state.playing || !state.images.length) return;
+    state.playing = true;
+    playPauseBtn.textContent = "⏸ Pause";
+    scheduleNext();
+  }
+
+  function stopPlaying() {
+    state.playing = false;
+    playPauseBtn.textContent = "▶ Play";
+    if (state.timer) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+  }
+
+  function scheduleNext() {
+    if (!state.playing) return;
+    if (state.timer) clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+      nextSlide();
+      scheduleNext();
+    }, state.speedSeconds * 1000);
+  }
+
+  function setStatus(msg, cls) {
+    aiStatus.textContent = msg || "";
+    aiStatus.className = "ai-status " + (cls || "");
+  }
+
+  function buildThumbs() {
+    thumbs.innerHTML = "";
+    state.images.forEach((img, idx) => {
+      const t = document.createElement("img");
+      t.src = img.blobUrl;
+      t.title = img.name;
+      if (idx === state.currentIndex) t.classList.add("active");
+      t.addEventListener("click", () => {
+        state.currentIndex = idx;
+        renderSlide();
+      });
+      thumbs.appendChild(t);
+    });
+  }
+
+  // -----------------------------
+  // ZIP handling
+  // -----------------------------
+  async function loadZip(file) {
+    if (!file) return;
+    resetState();
+    state.zipFile = file;
+    zipLabel.textContent = file.name;
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      const entries = [];
+      zip.forEach((relativePath, zipEntry) => {
+        if (zipEntry.dir) return;
+        const lower = relativePath.toLowerCase();
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif")) {
+          entries.push(zipEntry);
+        }
+      });
+
+      if (!entries.length) {
+        setStatus("No images found in ZIP.", "error");
+        return;
+      }
+
+      // Keep order by path
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+
+      for (const entry of entries) {
+        const blob = await entry.async("blob");
+        const url = URL.createObjectURL(blob);
+        state.images.push({ name: entry.name, blobUrl: url });
+      }
+
+      state.currentIndex = 0;
+      buildThumbs();
+      renderSlide();
+      setStatus("Loaded " + state.images.length + " images from ZIP.", "success");
+    } catch (err) {
+      console.error(err);
+      setStatus("Failed to read ZIP: " + err.message, "error");
+    }
+  }
+
+  // -----------------------------
+  // AI captioning
+  // -----------------------------
+  async function generateCaptions() {
+    if (!state.images.length) {
+      setStatus("Load a ZIP with images first.", "error");
+      return;
+    }
+    const endpoint = llmEndpoint.value.trim();
+    if (!endpoint) {
+      setStatus("Set your LLM endpoint URL first.", "error");
+      return;
+    }
+
+    const files = state.images.map(img => img.name);
+    const template = promptTemplate.value || "";
+    const prompt = template.replace("{{files}}", files.join("\n"));
+
+    const payload = {
+      mode: captionMode.value,
+      files,
+      prompt
+    };
+
+    setStatus("Calling LLM endpoint…", "");
+    generateCaptionsBtn.disabled = true;
+
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error("HTTP " + res.status);
+      }
+
+      const data = await res.json();
+      // Expected: [{ file, caption }, ...] or { captions: [...] }
+      const list = Array.isArray(data) ? data : (data.captions || []);
+      if (!Array.isArray(list)) {
+        throw new Error("Unexpected response format");
+      }
+
+      const map = {};
+      list.forEach(item => {
+        if (item && item.file && typeof item.caption === "string") {
+          map[item.file] = item.caption;
+        }
+      });
+
+      state.captions = map;
+      renderSlide();
+      setStatus("Captions updated for " + Object.keys(map).length + " images.", "success");
+    } catch (err) {
+      console.error(err);
+      setStatus("LLM call failed: " + err.message, "error");
+    } finally {
+      generateCaptionsBtn.disabled = false;
+    }
+  }
+
+  function exportCaptionsJson() {
+    const out = state.images.map(img => ({
+      file: img.name,
+      caption: state.captions[img.name] || ""
+    }));
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "slideshow-captions.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function showPayloadSchema() {
+    const example = {
+      mode: "per-slide",
+      files: ["slide1.jpg", "slide2.png"],
+      prompt: "…resolved prompt text…"
+    };
+    alert(
+      "Request payload (POST JSON):\n\n" +
+      JSON.stringify(example, null, 2) +
+      "\n\nExpected response:\n\n" +
+      '[\n  { "file": "slide1.jpg", "caption": "A short caption" },\n' +
+      '  { "file": "slide2.png", "caption": "Another caption" }\n]'
+    );
+  }
+
+  // -----------------------------
+  // Events
+  // -----------------------------
+  dropZone.addEventListener("click", () => zipInput.click());
+
+  zipInput.addEventListener("change", () => {
+    const file = zipInput.files[0];
+    if (file) {
+      zipLabel.textContent = file.name;
+      state.zipFile = file;
+    }
+  });
+
+  dropZone.addEventListener("dragover", e => {
+    e.preventDefault();
+    dropZone.classList.add("dragover");
+  });
+  dropZone.addEventListener("dragleave", e => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+  });
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.toLowerCase().endsWith(".zip")) {
+      zipInput.files = e.dataTransfer.files;
+      zipLabel.textContent = file.name;
+      state.zipFile = file;
+    } else {
+      setStatus("Please drop a .zip file.", "error");
+    }
+  });
+
+  loadZipBtn.addEventListener("click", () => {
+    if (!state.zipFile) {
+      setStatus("Choose a ZIP file first.", "error");
+      return;
+    }
+    loadZip(state.zipFile);
+  });
+
+  clearBtn.addEventListener("click", () => {
+    resetState();
+    setStatus("Cleared.", "");
+  });
+
+  prevBtn.addEventListener("click", () => {
+    stopPlaying();
+    prevSlide();
+  });
+
+  nextBtn.addEventListener("click", () => {
+    stopPlaying();
+    nextSlide();
+  });
+
+  playPauseBtn.addEventListener("click", () => {
+    if (state.playing) stopPlaying();
+    else startPlaying();
+  });
+
+  speedRange.addEventListener("input", () => {
+    updateSpeedLabel();
+    if (state.playing) scheduleNext();
+  });
+
+  generateCaptionsBtn.addEventListener("click", generateCaptions);
+  exportJsonBtn.addEventListener("click", exportCaptionsJson);
+  showPayload.addEventListener("click", showPayloadSchema);
+
+  // init
+  updateSpeedLabel();
+  setStatus("", "");
+</script>
+</body>
+</html>
